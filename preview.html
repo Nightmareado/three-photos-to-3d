@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>3D Preview - TSDF Mesh</title>
+<style>
+body { margin: 0; background: #1a1a1a; color: white; font-family: sans-serif; }
+#container { width: 100vw; height: 100vh; }
+#info { position: absolute; top: 10px; left: 10px; background: rgba(0,0,0,0.7); padding: 10px; border-radius: 5px; max-width: 400px; }
+h1 { margin: 0 0 8px 0; font-size: 16px; }
+p { margin: 4px 0; font-size: 12px; opacity: 0.85; }
+</style>
+</head>
+<body>
+<div id="info">
+  <h1>🎯 3D Reconstruction (TSDF Mesh)</h1>
+  <p><strong>Drag</strong> to rotate • <strong>Scroll</strong> to zoom • <strong>Right-drag</strong> to pan</p>
+  <p>Voxel=0.02, 47k vertices, 76k triangles</p>
+  <p>Source: MASt3R-SfM + TSDF fusion from 3 synthetic photos</p>
+</div>
+<div id="container"></div>
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1a1a1a);
+
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth/window.innerHeight, 0.1, 100);
+camera.position.set(3, 3, 3);
+
+const renderer = new THREE.WebGLRenderer({antialias: true});
+renderer.setPixelRatio(window.devicePixelRatio);
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.getElementById('container').appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+
+// Lights
+scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+const dir = new THREE.DirectionalLight(0xffffff, 0.8);
+dir.position.set(2, 2, 2);
+scene.add(dir);
+const dir2 = new THREE.DirectionalLight(0xffffff, 0.3);
+dir2.position.set(-2, -1, -2);
+scene.add(dir2);
+
+// Load GLB
+const loader = new GLTFLoader();
+loader.load('preview_best.glb', (gltf) => {
+  scene.add(gltf.scene);
+  const box = new THREE.Box3().setFromObject(gltf.scene);
+  const size = box.getSize(new THREE.Vector3());
+  const maxDim = Math.max(size.x, size.y, size.z);
+  camera.position.set(maxDim*1.5, maxDim*1.5, maxDim*1.5);
+  camera.lookAt(0, 0, 0);
+  controls.target.set(0, 0, 0);
+  controls.update();
+}, undefined, (err) => { console.error(err); });
+
+function animate() {
+  requestAnimationFrame(animate);
+  controls.update();
+  renderer.render(scene, camera);
+}
+animate();
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>
